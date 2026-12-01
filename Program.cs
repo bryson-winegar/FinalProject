@@ -1,4 +1,9 @@
-﻿List<Flashcard> deck = new List<Flashcard>();
+﻿string folder = "data";                                  
+string filePath = Path.Combine(folder, "deck.txt");      
+Directory.CreateDirectory(folder);                       
+
+List<Flashcard> deck = LoadDeck(filePath);               
+Console.WriteLine($"Loaded {deck.Count} card(s).");
 bool running = true;
 
 while (running)
@@ -8,11 +13,11 @@ while (running)
 
   switch (choice)
   {
-     case "1": AddCard(deck); break;
-     case "2": ViewCards(deck); break;
-     case "3": DeleteCard(deck); break;
-     case "4": running = false; break;
-     default: Console.WriteLine("Please enter a number from 1 through 4."); break;
+      case "1": AddCard(deck); SaveDeck(deck, filePath); break;     
+        case "2": ViewCards(deck); break;
+        case "3": DeleteCard(deck); SaveDeck(deck, filePath); break;  
+        case "4": running = false; break;
+        default: Console.WriteLine("Please enter a number from 1 to 4."); break;
  }
 }
 
@@ -29,17 +34,24 @@ static void ShowMenu()
     Console.WriteLine("Choose an option: ");
 }
 
-static string PromptNonEmpty(string prompt)             //Both this method and the next work in tandem to ensure the user puts in actual text.
+static string PromptNonEmpty(string prompt)             
 {
     while (true)
     {
         Console.Write(prompt);
         string input = (Console.ReadLine() ?? "").Trim();
+
+        if (input.Contains('|'))
+        {
+            Console.WriteLine("The | character isn't allowed. Try again.");
+            continue;
+        }
+
         if (input != "")
         {
             return input;
         }
-        Console.WriteLine("Input cannot be empty. Please try again.");
+        Console.WriteLine("That can't be empty. Try again.");
     }
 }
 
@@ -87,4 +99,45 @@ static void DeleteCard(List<Flashcard>deck)   //This method once again has a gua
     {
         Console.WriteLine("Invalid number.");
     }
+}
+
+static void SaveDeck(List<Flashcard> deck, string path)   // NEW
+{
+    List<string> lines = new List<string>();
+
+    foreach (Flashcard card in deck)
+    {
+        lines.Add($"{card.Term}|{card.Definition}|{card.TimesCorrect}|{card.TimesMissed}");
+    }
+
+    File.WriteAllLines(path, lines);
+}
+
+static List<Flashcard> LoadDeck(string path)              // NEW
+{
+    List<Flashcard> deck = new List<Flashcard>();
+
+    if (!File.Exists(path))
+    {
+        return deck;   // first run: no save file yet, start empty
+    }
+
+    string[] lines = File.ReadAllLines(path);
+
+    foreach (string line in lines)
+    {
+        string[] parts = line.Split('|');
+
+        if (parts.Length == 4
+            && int.TryParse(parts[2], out int correct)
+            && int.TryParse(parts[3], out int missed))
+        {
+            Flashcard card = new Flashcard(parts[0], parts[1]);
+            card.TimesCorrect = correct;
+            card.TimesMissed = missed;
+            deck.Add(card);
+        }
+    }
+
+    return deck;
 }
