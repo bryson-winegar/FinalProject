@@ -13,11 +13,12 @@ while (running)
 
   switch (choice)
   {
-      case "1": AddCard(deck); SaveDeck(deck, filePath); break;     
+        case "1": AddCard(deck); SaveDeck(deck, filePath); break;     
         case "2": ViewCards(deck); break;
-        case "3": DeleteCard(deck); SaveDeck(deck, filePath); break;  
-        case "4": running = false; break;
-        default: Console.WriteLine("Please enter a number from 1 to 4."); break;
+        case "3": DeleteCard(deck); SaveDeck(deck, filePath); break; 
+        case "4": StartQuiz(deck); break;
+        case "5": running = false; break;
+        default: Console.WriteLine("Please enter a number from 1 to 5."); break;
  }
 }
 
@@ -30,7 +31,8 @@ static void ShowMenu()
     Console.WriteLine("1. Add a card");
     Console.WriteLine("2. View all cards");
     Console.WriteLine("3. Delete a card");
-    Console.WriteLine("4. Quit");
+    Console.WriteLine("4. Start quiz");
+    Console.WriteLine("5. Quit");
     Console.WriteLine("Choose an option: ");
 }
 
@@ -101,7 +103,7 @@ static void DeleteCard(List<Flashcard>deck)   //This method once again has a gua
     }
 }
 
-static void SaveDeck(List<Flashcard> deck, string path)   // NEW
+static void SaveDeck(List<Flashcard> deck, string path)    //This is a loop to go through each of the lines in the deck and save them to a file each time a card is added or deleted. 
 {
     List<string> lines = new List<string>();
 
@@ -113,22 +115,22 @@ static void SaveDeck(List<Flashcard> deck, string path)   // NEW
     File.WriteAllLines(path, lines);
 }
 
-static List<Flashcard> LoadDeck(string path)              // NEW
+static List<Flashcard> LoadDeck(string path)              
 {
     List<Flashcard> deck = new List<Flashcard>();
 
     if (!File.Exists(path))
     {
-        return deck;   // first run: no save file yet, start empty
+        return deck;   
     }
 
-    string[] lines = File.ReadAllLines(path);
+    string[] lines = File.ReadAllLines(path);    //Returns the files as a string array. Each line is a string in the array.
 
     foreach (string line in lines)
     {
         string[] parts = line.Split('|');
 
-        if (parts.Length == 4
+        if (parts.Length == 4            //Saftey check to make sure the file is formatted correctly and that the correct and missed values are integers.
             && int.TryParse(parts[2], out int correct)
             && int.TryParse(parts[3], out int missed))
         {
@@ -140,4 +142,51 @@ static List<Flashcard> LoadDeck(string path)              // NEW
     }
 
     return deck;
+}
+
+static void StartQuiz(List<Flashcard> deck)
+{
+    if (deck.Count == 0)
+    {
+        Console.WriteLine("No cards in the deck to quiz.");
+        return;
+    }
+    Console.WriteLine($"Starting quiz with {deck.Count} card(s).");
+    (int correct, int total) = RunQuiz(deck);
+    ShowScore(correct, total);
+}
+
+static (int correct, int total) RunQuiz(List<Flashcard> deck)
+{
+    Flashcard[] cards = deck.ToArray();
+    Random.Shared.Shuffle(cards); 
+
+    int correct = 0;
+    for (int i = 0; i < cards.Length; i++)
+    {
+        Console.WriteLine();
+        Console.WriteLine($"Card {i + 1} of {cards.Length}:");
+        Console.WriteLine($"Term: {cards[i].Term}");
+        Console.Write("Your answer: ");
+        string answer = (Console.ReadLine() ?? "").Trim();
+
+        if (string.Equals(answer, cards[i].Definition, StringComparison.OrdinalIgnoreCase))
+        {
+            Console.WriteLine("Correct!");
+            correct++;
+        }
+        else
+        {
+            Console.WriteLine($"Incorrect. The correct answer is: {cards[i].Definition}");
+        }
+    }
+    return (correct, cards.Length);
+}
+   
+   static void ShowScore(int correct, int total)
+{
+    double percent = (double)correct / total * 100;
+    Console.WriteLine();
+    Console.WriteLine("=== Quiz Results ===");
+    Console.WriteLine($"Score: {correct} / {total} ({percent:F0}%)");
 }
