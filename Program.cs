@@ -16,9 +16,10 @@ while (running)
         case "1": AddCard(deck); SaveDeck(deck, filePath); break;     
         case "2": ViewCards(deck); break;
         case "3": DeleteCard(deck); SaveDeck(deck, filePath); break; 
-        case "4": StartQuiz(deck); break;
-        case "5": running = false; break;
-        default: Console.WriteLine("Please enter a number from 1 to 5."); break;
+        case "4": StartQuiz(deck); SaveDeck(deck, filePath); break;
+        case "5": ViewHardestCards(deck); break;
+        case "6": running = false; break;
+        default: Console.WriteLine("Please enter a number from 1 to 6."); break;
  }
 }
 
@@ -32,7 +33,8 @@ static void ShowMenu()
     Console.WriteLine("2. View all cards");
     Console.WriteLine("3. Delete a card");
     Console.WriteLine("4. Start quiz");
-    Console.WriteLine("5. Quit");
+    Console.WriteLine("5. View hardest cards");
+    Console.WriteLine("6. Quit");
     Console.WriteLine("Choose an option: ");
 }
 
@@ -152,16 +154,28 @@ static void StartQuiz(List<Flashcard> deck)
         return;
     }
     Console.WriteLine($"Starting quiz with {deck.Count} card(s).");
-    (int correct, int total) = RunQuiz(deck);
+    (int correct, int total, List<Flashcard> missed) = RunQuiz(deck);
     ShowScore(correct, total);
+
+    if (missed.Count > 0)
+    {
+        Console.WriteLine();
+        Console.WriteLine("Cards to review:");
+        foreach (Flashcard card in missed)
+        {
+            Console.WriteLine($"- {card.Term}: {card.Definition}");
+        }
+    }
 }
 
-static (int correct, int total) RunQuiz(List<Flashcard> deck)
+static (int correct, int total, List<Flashcard> missed) RunQuiz(List<Flashcard> deck)
 {
     Flashcard[] cards = deck.ToArray();
-    Random.Shared.Shuffle(cards); 
+    Random.Shared.Shuffle(cards);
 
     int correct = 0;
+    List<Flashcard> missed = new List<Flashcard>();
+
     for (int i = 0; i < cards.Length; i++)
     {
         Console.WriteLine();
@@ -174,13 +188,16 @@ static (int correct, int total) RunQuiz(List<Flashcard> deck)
         {
             Console.WriteLine("Correct!");
             correct++;
+            cards[i].TimesCorrect++;
         }
         else
         {
             Console.WriteLine($"Incorrect. The correct answer is: {cards[i].Definition}");
+            cards[i].TimesMissed++;
+            missed.Add(cards[i]);
         }
     }
-    return (correct, cards.Length);
+    return (correct, cards.Length, missed);
 }
    
    static void ShowScore(int correct, int total)
@@ -189,4 +206,25 @@ static (int correct, int total) RunQuiz(List<Flashcard> deck)
     Console.WriteLine();
     Console.WriteLine("=== Quiz Results ===");
     Console.WriteLine($"Score: {correct} / {total} ({percent:F0}%)");
+}
+
+static void ViewHardestCards(List<Flashcard> deck)
+{
+    List<Flashcard> struggling = deck.FindAll(card => card.TimesMissed > 0);
+
+    if (struggling.Count == 0)
+    {
+        Console.WriteLine("No cards have been missed yet.");
+        return;
+    }
+
+    struggling.Sort((a, b)=> b.TimesMissed.CompareTo(a.TimesMissed));
+
+    Console.WriteLine();
+    Console.WriteLine("=== Hardest Cards ===");
+    for (int i = 0; i < struggling.Count; i++)
+    {
+        Flashcard card = struggling[i];
+        Console.WriteLine($"{i + 1}. {card.Term} - missed {card.TimesMissed}, correct {card.TimesCorrect}");
+    }
 }
