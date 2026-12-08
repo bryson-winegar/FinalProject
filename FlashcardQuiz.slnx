@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="FlashcardApp/FlashcardApp.csproj" />
+  <Project Path="FlashcardLibrary/FlashcardLibrary.csproj" />
+  <Project Path="FlashcardTests/FlashcardTests.csproj" />
+</Solution>
