@@ -1,41 +1,49 @@
-﻿string folder = "data";                                  
-string filePath = Path.Combine(folder, "deck.txt");      
-Directory.CreateDirectory(folder);                       
+﻿string folder = "data";
+Directory.CreateDirectory(folder);
 
-List<Flashcard> deck = LoadDeck(filePath);               
-Console.WriteLine($"Loaded {deck.Count} card(s).");
+string deckName = "deck";
+string filePath = GetDeckPath(folder, deckName);
+List<Flashcard> deck = LoadDeck(filePath);
+Console.WriteLine($"Loaded {deck.Count} card(s) from \"{deckName}\".");
 bool running = true;
 
 while (running)
 {
-    ShowMenu();
+    ShowMenu(deckName);
     string choice = Console.ReadLine() ?? "";
 
-  switch (choice)
-  {
-        case "1": AddCard(deck); SaveDeck(deck, filePath); break;     
+    switch (choice)
+    {
+        case "1": AddCard(deck); SaveDeck(deck, filePath); break;
         case "2": ViewCards(deck); break;
-        case "3": DeleteCard(deck); SaveDeck(deck, filePath); break; 
+        case "3": DeleteCard(deck); SaveDeck(deck, filePath); break;
         case "4": StartQuiz(deck); SaveDeck(deck, filePath); break;
         case "5": ViewHardestCards(deck); break;
-        case "6": running = false; break;
-        default: Console.WriteLine("Please enter a number from 1 to 6."); break;
- }
+        case "6":
+            deckName = ChooseDeck(folder, deckName);
+            filePath = GetDeckPath(folder, deckName);
+            deck = LoadDeck(filePath);
+            Console.WriteLine($"Now using \"{deckName}\" ({deck.Count} card(s)).");
+            break;
+        case "7": running = false; break;
+        default: Console.WriteLine("Please enter a number from 1 to 7."); break;
+    }
 }
 
 Console.WriteLine("Goodbye!");
 
-static void ShowMenu()                          
+static void ShowMenu(string deckName)
 {
     Console.WriteLine();
-    Console.WriteLine("=== Flashcard Study Tool ===");
+    Console.WriteLine($"=== Flashcard Study Program: {deckName} ===");
     Console.WriteLine("1. Add a card");
     Console.WriteLine("2. View all cards");
     Console.WriteLine("3. Delete a card");
-    Console.WriteLine("4. Start quiz");
+    Console.WriteLine("4. Take a quiz");
     Console.WriteLine("5. View hardest cards");
-    Console.WriteLine("6. Quit");
-    Console.WriteLine("Choose an option: ");
+    Console.WriteLine("6. Switch or create a deck");
+    Console.WriteLine("7. Quit");
+    Console.Write("Choose an option: ");
 }
 
 static string PromptNonEmpty(string prompt)             
@@ -153,7 +161,7 @@ static void StartQuiz(List<Flashcard> deck)
         Console.WriteLine("No cards in the deck to quiz.");
         return;
     }
-    Console.WriteLine($"Starting quiz with {deck.Count} card(s).");
+    Console.WriteLine($"Starting quiz with {Math.Min(deck.Count, 10)} card(s).");
     (int correct, int total, List<Flashcard> missed) = RunQuiz(deck);
     ShowScore(correct, total);
 
@@ -170,16 +178,15 @@ static void StartQuiz(List<Flashcard> deck)
 
 static (int correct, int total, List<Flashcard> missed) RunQuiz(List<Flashcard> deck)
 {
-    Flashcard[] cards = deck.ToArray();
-    Random.Shared.Shuffle(cards);
+    List<Flashcard> cards = BuildQuizOrder(deck, 10);
 
     int correct = 0;
     List<Flashcard> missed = new List<Flashcard>();
 
-    for (int i = 0; i < cards.Length; i++)
+    for (int i = 0; i < cards.Count; i++)
     {
         Console.WriteLine();
-        Console.WriteLine($"Card {i + 1} of {cards.Length}:");
+        Console.WriteLine($"Card {i + 1} of {cards.Count}:");
         Console.WriteLine($"Term: {cards[i].Term}");
         Console.Write("Your answer: ");
         string answer = (Console.ReadLine() ?? "").Trim();
@@ -197,7 +204,7 @@ static (int correct, int total, List<Flashcard> missed) RunQuiz(List<Flashcard> 
             missed.Add(cards[i]);
         }
     }
-    return (correct, cards.Length, missed);
+    return (correct, cards.Count, missed);
 }
    
    static void ShowScore(int correct, int total)
@@ -227,4 +234,122 @@ static void ViewHardestCards(List<Flashcard> deck)
         Flashcard card = struggling[i];
         Console.WriteLine($"{i + 1}. {card.Term} - missed {card.TimesMissed}, correct {card.TimesCorrect}");
     }
+}
+
+static int GetWeight(Flashcard card)
+{
+    return Math.Max(1, 1 + card.TimesMissed - card.TimesCorrect);
+}
+
+static List<Flashcard> BuildQuizOrder(List<Flashcard> deck, int maxQuestions)
+{
+    List<Flashcard> pool = new List<Flashcard>(deck);
+    List<Flashcard> order = new List<Flashcard>();
+
+    int count = Math.Min(maxQuestions, pool.Count);
+
+    for (int n = 0; n < count; n++)
+    {
+        int totalWeight = 0;
+        foreach (Flashcard card in pool)
+        {
+            totalWeight += GetWeight(card);
+        }
+
+        int roll = Random.Shared.Next(totalWeight);
+
+        int running = 0;
+        for (int i = 0; i < pool.Count; i++)
+        {
+            running += GetWeight(pool[i]);
+            if (roll < running)
+            {
+                order.Add(pool[i]);
+                pool.RemoveAt(i);
+                break;
+            }
+        }
+    }
+
+    return order;
+}
+
+static string GetDeckPath(string folder, string deckName)
+{
+    return Path.Combine(folder, deckName + ".txt");
+}
+
+static bool IsValidDeckName(string name)
+{
+    if (name == "")
+    {
+        return false;
+    }
+
+    foreach (char c in name)
+    {
+        if (!char.IsLetterOrDigit(c) && c != ' ')
+        {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+static string CreateDeck(string folder, string currentDeck)
+{
+    Console.Write("New deck name (letters, numbers, spaces): ");
+    string name = (Console.ReadLine() ?? "").Trim();
+
+    if (!IsValidDeckName(name))
+    {
+        Console.WriteLine("That isn't a valid deck name. Staying on the current deck.");
+        return currentDeck;
+    }
+
+    string path = GetDeckPath(folder, name);
+
+    if (File.Exists(path))
+    {
+        Console.WriteLine("That deck already exists, switching to it.");
+    }
+    else
+    {
+        File.WriteAllText(path, "");
+        Console.WriteLine($"Created deck \"{name}\".");
+    }
+
+    return name;
+}
+
+static string ChooseDeck(string folder, string currentDeck)
+{
+    string[] files = Directory.GetFiles(folder, "*.txt");
+    Array.Sort(files);
+
+    Console.WriteLine();
+    Console.WriteLine("=== Your Decks ===");
+    for (int i = 0; i < files.Length; i++)
+    {
+        Console.WriteLine($"{i + 1}. {Path.GetFileNameWithoutExtension(files[i])}");
+    }
+    Console.WriteLine($"{files.Length + 1}. Create a new deck");
+    Console.Write("Choose an option: ");
+
+    string input = Console.ReadLine() ?? "";
+    bool isNumber = int.TryParse(input, out int number);
+
+    if (isNumber && number >= 1 && number <= files.Length)
+    {
+        return Path.GetFileNameWithoutExtension(files[number - 1]);
+    }
+
+    if (isNumber && number == files.Length + 1)
+    {
+        return CreateDeck(folder, currentDeck);
+    }
+
+    Console.WriteLine("That isn't a valid choice. Staying on the current deck.");
+    return currentDeck;
 }
